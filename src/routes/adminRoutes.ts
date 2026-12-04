@@ -110,4 +110,8 @@ router.put('/hospitals/:id/voice-number', protect, adminOnly, adminSetVoiceNumbe
 router.get('/hospitals/:id/ai-receptionist', protect, adminOnly, adminGetAiReceptionist);
 router.put('/hospitals/:id/ai-receptionist', protect, adminOnly, adminUpdateAiReceptionist);
 
+// WhatsApp sales outreach (leads, demo invites, stats). Admin only, checked in salesRoutes.
+import salesRoutes from './salesRoutes';
+router.use('/sales', salesRoutes);
+
 export default router;

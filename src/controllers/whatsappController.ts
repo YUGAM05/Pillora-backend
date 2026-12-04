@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import crypto from 'crypto';
 import WhatsAppEvent from '../models/WhatsAppEvent';
 import WhatsAppMessage from '../models/WhatsAppMessage';
+import { handleSalesInbound, applySalesStatus } from '../services/salesOutreachService';
 
 /**
  * @desc    Verify WhatsApp Cloud API Webhook (GET)
@@ -88,6 +89,8 @@ export const handleWebhook = async (req: Request, res: Response): Promise<any> =
                 if (Array.isArray(value.statuses)) {
                     for (const statusItem of value.statuses) {
                         await applyStatus(statusItem);
+                        // Sales outreach messages (sales_messages); no-op for any other message.
+                        await applySalesStatus(statusItem).catch((e) => console.error('[WhatsApp Webhook] sales status:', e?.message || e));
                         if (statusItem.status === 'failed') {
                             await WhatsAppEvent.create({
                                 eventType: 'status_update',
@@ -105,6 +108,16 @@ export const handleWebhook = async (req: Request, res: Response): Promise<any> =
                 // Patients' replies
                 if (Array.isArray(value.messages)) {
                     for (const messageItem of value.messages) {
+                        // Sales leads (doctors we reached out to) are handled by the sales
+                        // outreach service. Anyone else carries on below exactly as before.
+                        let isSalesLead = false;
+                        try {
+                            isSalesLead = await handleSalesInbound(messageItem);
+                        } catch (e: any) {
+                            console.error('[WhatsApp Webhook] sales lead handling failed:', e?.message || e);
+                        }
+                        if (isSalesLead) continue;
+
                         let extractedText: string | undefined;
                         if (messageItem.type === 'text') {
                             extractedText = messageItem.text?.body;
