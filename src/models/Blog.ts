@@ -28,7 +28,4 @@ const BlogSchema: Schema = new Schema({
     slug: { type: String, unique: true, sparse: true, trim: true }
 }, { timestamps: true });
 
-// Create a database index on the slug field for fast lookups
-BlogSchema.index({ slug: 1 }, { unique: true, sparse: true });
-
 export default mongoose.model<IBlog>('Blog', BlogSchema);
