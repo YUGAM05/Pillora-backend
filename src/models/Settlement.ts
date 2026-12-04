@@ -58,7 +58,9 @@ const SettlementAuditSchema = new Schema({
 }, { _id: false });
 
 const SettlementSchema: Schema = new Schema({
-    settlementId: { type: String, required: true, unique: true },
+    // sparse: 4 legacy settlements (June 2026, status pending_settlement) have no
+    // settlementId; a plain unique index counts them as duplicate nulls and can't be built.
+    settlementId: { type: String, required: true, unique: true, sparse: true },
     hospitalId: { type: Schema.Types.ObjectId, ref: 'Hospital', required: true },
     status: { 
         type: String, 

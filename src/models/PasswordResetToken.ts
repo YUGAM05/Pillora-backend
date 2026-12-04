@@ -22,8 +22,8 @@ const PasswordResetTokenSchema: Schema = new Schema({
     timestamps: { createdAt: 'createdAt', updatedAt: false } 
 });
 
-// Create index for looking up by token hash and email
-PasswordResetTokenSchema.index({ tokenHash: 1 });
+// Index for looking up by email
+// (tokenHash already has a unique index from the field definition)
 PasswordResetTokenSchema.index({ email: 1 });
 
 export default mongoose.model<IPasswordResetToken>('PasswordResetToken', PasswordResetTokenSchema);

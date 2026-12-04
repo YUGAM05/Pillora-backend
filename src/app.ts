@@ -21,6 +21,7 @@ import { Server } from 'socket.io';
 import User from './models/User';
 import crypto from 'crypto';
 import { getMongoUri, getJwtSecret, applyCorsHeaders, isAllowedOrigin } from './config/security';
+import { ensureIndexesOnce } from './utils/ensureIndexes';
 
 const app = express();
 // Vercel sits in front of the app: trust its X-Forwarded-For so req.ip (used by
@@ -327,6 +328,11 @@ export const connectDB = async () => {
         } catch (idxErr: any) {
             console.warn('[DB] Index sync notice:', idxErr.message);
         }
+
+        // Every other model's indexes (unique + TTL). Mongoose's own automatic
+        // build never runs here because bufferCommands is off; see utils/ensureIndexes.ts.
+        // Not awaited: requests don't wait for it, and it only adds missing indexes.
+        ensureIndexesOnce().catch((e) => console.error('[DB] Index build error:', e?.message || e));
     } catch (error: any) {
         console.error('[DB] Connection Error:', error.message);
         throw error;
