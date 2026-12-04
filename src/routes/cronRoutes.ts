@@ -5,6 +5,7 @@ import { runFollowUpReminders } from '../cron/followUpRemindersCron';
 import { runDailyStats } from '../cron/dailyStats';
 import { runSubscriptionStatusCheck } from '../cron/subscriptionExpiryCron';
 import { expirePacks } from '../services/usageService';
+import { runSalesFollowups, processSalesQueue } from '../services/salesOutreachService';
 
 /**
  * Scheduled jobs, triggered from outside: Vercel only runs code while a
@@ -16,6 +17,8 @@ import { expirePacks } from '../services/usageService';
  *   POST /api/cron/daily-stats             daily 09:00 IST
  *   POST /api/cron/subscription-expiry     daily 00:05 IST
  *   POST /api/cron/expire-packs            daily 00:10 IST
+ *   POST /api/cron/sales-followups         daily 11:00 IST (sales outreach follow-ups)
+ *   POST /api/cron/sales-queue             every 5 min (sends invites still queued)
  *
  *   POST /api/cron/ping                    connection test, does nothing
  *
@@ -36,6 +39,10 @@ const JOBS: Record<string, () => Promise<unknown>> = {
         return { ok: true };
     },
     'expire-packs': expirePacks,
+    // WhatsApp sales outreach: one follow-up per lead 3 days after the invite (daily),
+    // and draining invites still waiting in the queue (every few minutes).
+    'sales-followups': runSalesFollowups,
+    'sales-queue': () => processSalesQueue(),
     ping: async () => ({ pong: true }),
 };
 
