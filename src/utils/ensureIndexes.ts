@@ -38,6 +38,18 @@ export const buildAllIndexes = async (): Promise<IndexBuildResult[]> => {
     return results;
 };
 
+/**
+ * On Vercel the function is frozen as soon as the response is sent, so a
+ * plain background promise never finishes. waitUntil keeps the function
+ * alive until it settles (no-op outside Vercel).
+ */
+const keepAlive = (p: Promise<unknown>) => {
+    try {
+        const ctx = (globalThis as any)[Symbol.for('@vercel/request-context')]?.get?.();
+        if (ctx?.waitUntil) ctx.waitUntil(p);
+    } catch { /* not on Vercel */ }
+};
+
 /** Once per process, in the background. Safe to call on every connection. */
 export const ensureIndexesOnce = (): Promise<IndexBuildResult[]> => {
     if (!running) {
@@ -52,6 +64,7 @@ export const ensureIndexesOnce = (): Promise<IndexBuildResult[]> => {
             }
             return results;
         });
+        keepAlive(running);
     }
     return running;
 };
