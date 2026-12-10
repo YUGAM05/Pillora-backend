@@ -31,7 +31,7 @@ export const salesConfig = () => {
     const cap = parseInt(process.env.SALES_DAILY_CAP || '', 10);
     const budget = parseInt(process.env.SALES_QUEUE_BUDGET_MS || '', 10);
     return {
-        dailyCap: Number.isFinite(cap) && cap >= 0 ? Math.min(cap, 1000) : 30,
+        dailyCap: Number.isFinite(cap) && cap >= 0 ? Math.min(cap, 1000) : 100,
         bookingLink: (process.env.SALES_BOOKING_LINK || '').trim() || DEFAULT_BOOKING_LINK,
         dryRun: String(process.env.WHATSAPP_DRY_RUN || '').toLowerCase() === 'true',
         // How long one queue run may keep sending. Vercel stops a function after its
