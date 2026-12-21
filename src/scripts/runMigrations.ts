@@ -1,5 +1,6 @@
 /**
- * Run pending migrations against MONGO_URI (or MONGODB_URI).
+ * Run pending migrations against MONGO_URI (or MONGODB_URI), database MONGO_DB_NAME
+ * (default e-pharmacy, the same as the app).
  *   npm run migrate              run pending
  *   npm run migrate -- --list    list status only
  * Prints the database name and asks for --yes before touching a non-local database.
@@ -13,7 +14,8 @@ import { MIGRATIONS, pendingMigrations, runMigrations } from '../migrations';
 const main = async () => {
     const uri = process.env.MIGRATE_MONGO_URI || process.env.MONGO_URI || process.env.MONGODB_URI;
     if (!uri) throw new Error('Set MIGRATE_MONGO_URI (or MONGO_URI)');
-    await mongoose.connect(uri);
+    // Same database name rule as the app (src/app.ts connectDB).
+    await mongoose.connect(uri, { dbName: process.env.MONGO_DB_NAME || 'e-pharmacy' });
     const db = mongoose.connection.db!.databaseName;
     const host = mongoose.connection.host;
     const local = /^(localhost|127\.0\.0\.1)$/.test(host);
