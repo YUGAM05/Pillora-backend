@@ -12,7 +12,7 @@ const fail = (res: Response, err: any, what: string) => {
 };
 
 const SETTINGS_FIELDS = ['gstEnabled', 'gstin', 'invoicePrefix', 'upiVpa', 'upiPayeeName', 'letterhead',
-    'smsFallback', 'linkExpiryDays', 'defaultLanguage'] as const;
+    'smsFallback', 'linkExpiryDays', 'defaultLanguage', 'publicBookingEnabled'] as const;
 
 const settingsFor = async (hospitalId: Types.ObjectId) =>
     (await ClinicSettings.findOne({ hospitalId }).lean()) || { hospitalId, ...new ClinicSettings({ hospitalId }).toObject(), _id: undefined };

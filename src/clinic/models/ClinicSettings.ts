@@ -19,11 +19,14 @@ const ClinicSettingsSchema = new Schema({
     smsFallback: { type: Boolean, default: false },
     linkExpiryDays: { type: Number, default: 30, min: 1, max: 365 },
     defaultLanguage: { type: String, enum: ['en', 'hi', 'gu'], default: 'en' },
-    queueScreenToken: { type: String },           // hash of the waiting-room TV link token
+    queueScreenToken: { type: String },           // hash of the waiting-room TV link token (lookup)
+    queueScreenTokenEnc: { type: String },        // the same token, encrypted, so the link can be shown again
+    publicBookingEnabled: { type: Boolean, default: false },   // owner switches the online booking page on
     updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
 }, { collection: 'clinic_settings', timestamps: true });
 
 ClinicSettingsSchema.plugin(tenantPlugin);
 ClinicSettingsSchema.index({ hospitalId: 1 }, { unique: true });
+ClinicSettingsSchema.index({ queueScreenToken: 1 }, { sparse: true });
 
 export default mongoose.models.ClinicSettings || mongoose.model('ClinicSettings', ClinicSettingsSchema);

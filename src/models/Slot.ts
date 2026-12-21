@@ -16,6 +16,9 @@ export interface ISlot extends Document {
     // Temporary checkout holds, stored in the database so they work across serverless instances.
     // A hold counts against capacity only while expiresAt is in the future (see utils/slotBooking.ts).
     holds?: { user: mongoose.Types.ObjectId; expiresAt: Date }[];
+    // 'schedule' = made from the clinic doctor schedule (may be removed when hours change, only while empty);
+    // 'walk_in' = one-off slot opened for a walk-in when the doctor had no free slot. Missing = made by hand.
+    source?: 'schedule' | 'walk_in';
 }
 
 const SlotSchema: Schema = new Schema({
@@ -39,6 +42,7 @@ const SlotSchema: Schema = new Schema({
         }],
         default: undefined
     },
+    source: { type: String, enum: ['schedule', 'walk_in'] },
 }, { timestamps: true });
 
 // Index for quick availability lookups

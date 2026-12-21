@@ -1,6 +1,7 @@
 import Migration from '../clinic/models/Migration';
 import m001 from './001-clinic-core-indexes';
 import m002 from './002-clinic-patients';
+import m003 from './003-clinic-queue';
 
 /**
  * Numbered, idempotent migrations. Each runs once per database and is recorded
@@ -14,7 +15,7 @@ export interface MigrationDef {
     up: () => Promise<unknown>;
 }
 
-export const MIGRATIONS: MigrationDef[] = [m001, m002];
+export const MIGRATIONS: MigrationDef[] = [m001, m002, m003];
 
 export const pendingMigrations = async (): Promise<MigrationDef[]> => {
     const done = new Set((await Migration.find({}).select('name').lean()).map((m: any) => m.name));

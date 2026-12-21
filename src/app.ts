@@ -267,6 +267,7 @@ app.use('/api/metrics', analyticsRoutes);
 console.log('=== ANALYTICS ROUTES LOADED ===');
 
 // Clinic modules: EMR, prescriptions, billing, queue (see src/clinic)
+app.use('/api/clinic-public', require('./clinic/publicRoutes').default);
 app.use('/api/clinic', require('./clinic/routes').default);
 
 console.log('=== VOICE ROUTES LOADING ===');

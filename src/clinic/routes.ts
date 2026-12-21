@@ -8,6 +8,9 @@ import { listVisits, createVisit, getVisit, updateVisit, deleteVisit, icd10Searc
 import { handleUpload, uploadReport, listReports, reportUrl, deleteReport } from './controllers/fileController';
 import { listTemplates, createTemplate, updateTemplate, deleteTemplate } from './controllers/templateController';
 import { createDataRequest, listDataRequests, runExport, runDelete, rejectRequest } from './controllers/dataRequestController';
+import { getQueue, setStatus, linkPatient, walkIn, listSlots, deskBook, patientAppointments } from './controllers/queueController';
+import { listSchedules, getSchedule, saveSchedule, addLeave, deleteLeave } from './controllers/scheduleController';
+import { getShareLinks, rotateQueueScreenLink } from './controllers/linksController';
 
 /**
  * /api/clinic: EMR, prescriptions, billing, queue (Phase 1).
@@ -60,5 +63,26 @@ router.get('/data-requests', can('dataRequests'), listDataRequests);
 router.post('/data-requests/:id/export', can('dataRequests'), runExport);
 router.post('/data-requests/:id/delete', can('dataRequests'), runDelete);
 router.post('/data-requests/:id/reject', can('dataRequests'), rejectRequest);
+
+// Queue and appointments (Module 2)
+const queue = can('queue');
+router.get('/queue', queue, getQueue);
+router.post('/appointments/:id/status', queue, setStatus);
+router.post('/appointments/:id/patient', queue, linkPatient);
+router.post('/walk-in', queue, walkIn);
+router.get('/slots', queue, listSlots);
+router.post('/appointments', queue, deskBook);
+router.get('/patients/:id/appointments', demo, patientAppointments);
+
+// Doctor schedules and leaves
+router.get('/schedules', can('schedules'), listSchedules);
+router.get('/schedules/:doctorId', can('schedules'), getSchedule);
+router.put('/schedules/:doctorId', can('schedules'), saveSchedule);
+router.post('/schedules/:doctorId/leaves', can('schedules'), addLeave);
+router.delete('/leaves/:id', can('schedules'), deleteLeave);
+
+// Booking page and waiting-room TV links
+router.get('/share-links', can('queue', 'clinicSettings'), getShareLinks);
+router.post('/queue-screen-link', can('clinicSettings'), rotateQueueScreenLink);
 
 export default router;
