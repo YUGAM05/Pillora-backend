@@ -27,7 +27,9 @@ export interface StorageProvider {
 
 // ─── Upload validation ──────────────────────────────────────────────────────
 
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB per file
+// 4 MB per file: Vercel functions refuse request bodies over ~4.5 MB. The app
+// shrinks large photos before upload; bigger PDFs need compressing first.
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 export const ALLOWED_TYPES: Record<string, { ext: string; check: (b: Buffer) => boolean }> = {
     'application/pdf': { ext: 'pdf', check: (b) => b.subarray(0, 5).toString('latin1') === '%PDF-' },
@@ -48,7 +50,7 @@ export type UploadCheck = { ok: true; mime: string } | { ok: false; reason: stri
  */
 export const validateUpload = (data: Buffer, claimedMime?: string, allowed = Object.keys(ALLOWED_TYPES)): UploadCheck => {
     if (!data || data.length === 0) return { ok: false, reason: 'The file is empty' };
-    if (data.length > MAX_UPLOAD_BYTES) return { ok: false, reason: 'The file is larger than 10 MB' };
+    if (data.length > MAX_UPLOAD_BYTES) return { ok: false, reason: `The file is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB` };
     const detected = allowed.find((m) => ALLOWED_TYPES[m]?.check(data));
     if (!detected) return { ok: false, reason: 'Only PDF, JPG, PNG or HEIC files can be uploaded' };
     if (claimedMime && claimedMime !== detected && !(claimedMime === 'image/heif' && detected === 'image/heic')) {
