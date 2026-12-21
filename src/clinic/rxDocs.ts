@@ -28,13 +28,25 @@ export const vitalsText = (v: any): string => {
     return p.join('   ');
 };
 
-const readImage = async (hospitalId: Types.ObjectId, fileId: any): Promise<Buffer | null> => {
+export const readImage = async (hospitalId: Types.ObjectId, fileId: any): Promise<Buffer | null> => {
     if (!fileId) return null;
     try {
         const f: any = await PatientFile.findOne({ hospitalId, _id: fileId, deletedAt: null }).lean();
         if (!f) return null;
         return await getStorage().read(f.storageKey, f.mime);
     } catch { return null; } // a missing picture never stops the prescription
+};
+
+/** The clinic's letterhead (settings first, the hospital profile as fallback). */
+export const clinicHeader = (hospital: any, settings: any) => {
+    const lh = settings?.letterhead || {};
+    return {
+        name: lh.clinicName || hospital?.name || 'Clinic',
+        tagline: lh.tagline || '',
+        address: lh.address || [hospital?.address, hospital?.city].filter(Boolean).join(', '),
+        phone: lh.phone || hospital?.contactNumber || '',
+        email: lh.email || hospital?.email || '',
+    };
 };
 
 export const loadRxContext = async (rx: any) => {
@@ -46,17 +58,10 @@ export const loadRxContext = async (rx: any) => {
         Patient.findOne({ hospitalId, _id: rx.patientId }).lean(),
         Visit.findOne({ hospitalId, _id: rx.visitId }).lean(),
     ]);
-    const lh = settings?.letterhead || {};
     const age = patient ? ageOf(patient) : null;
     return {
         hospital, settings, doctor, patient, visit,
-        clinic: {
-            name: lh.clinicName || hospital?.name || 'Clinic',
-            tagline: lh.tagline || '',
-            address: lh.address || [hospital?.address, hospital?.city].filter(Boolean).join(', '),
-            phone: lh.phone || hospital?.contactNumber || '',
-            email: lh.email || hospital?.email || '',
-        },
+        clinic: clinicHeader(hospital, settings),
         doctorView: {
             name: doctor?.name || 'Doctor', qualification: doctor?.qualification || '', registrationNumber: doctor?.registrationNumber || '',
             specialty: doctor?.specialty || '',

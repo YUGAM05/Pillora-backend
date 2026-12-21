@@ -28,6 +28,9 @@ import Prescription from './models/Prescription';
 import ShareLink from './models/ShareLink';
 import { loadRxContext, rxPdfFor, rxFileName } from './rxDocs';
 import { TIMING_LABEL, frequencyWords } from './rxRules';
+import QRCode from 'qrcode';
+import Invoice from './models/Invoice';
+import { loadInvoiceContext, invoicePdfFor, invoiceFileName, taxSummaryOf } from './invoiceDocs';
 
 /**
  * /api/clinic-public: no login.
@@ -316,6 +319,50 @@ router.get('/rx/:token/pdf', limiter(60), async (req, res) => {
         await countView(req, found.link, found.rx, 'pdf');
         res.setHeader('Content-Type', 'application/pdf');
         res.setHeader('Content-Disposition', `inline; filename="${rxFileName(found.rx)}"`);
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.send(pdf);
+    } catch (err) { fail(res, err, 'make the PDF'); }
+});
+
+/* ── Patient invoice link (/inv/<token>): view, pay by UPI, download ── */
+const invoiceFromLink = async (req: Request, res: Response): Promise<{ link: any; inv: any } | null> => {
+    const token = String(req.params.token || '');
+    if (token.length < 20 || !clinicCryptoReady()) { res.status(404).json({ message: 'This link is not valid.' }); return null; }
+    const link: any = await ShareLink.findOne({ tokenHash: hashLinkToken(token), kind: 'invoice' }).setOptions({ crossTenant: true }).lean();
+    if (!link) { res.status(404).json({ message: 'This link is not valid.' }); return null; }
+    if (link.revokedAt || link.expiresAt < new Date()) { res.status(410).json({ code: 'EXPIRED', message: 'This link has expired. Please ask the clinic to send it again.' }); return null; }
+    const inv: any = await Invoice.findOne({ hospitalId: link.hospitalId, _id: link.docId }).lean();
+    if (!inv) { res.status(404).json({ message: 'This link is not valid.' }); return null; }
+    return { link, inv };
+};
+
+router.get('/inv/:token', limiter(120), async (req, res) => {
+    try {
+        const found = await invoiceFromLink(req, res); if (!found) return;
+        const { link, inv } = found;
+        const c = await loadInvoiceContext(inv);
+        await ShareLink.updateOne({ hospitalId: link.hospitalId, _id: link._id }, { $inc: { views: 1 }, $set: { lastViewedAt: new Date() } });
+        await auditPublic(req, link.hospitalId, { action: 'view', entity: 'invoice', entityId: inv._id, patientId: inv.patientId, fieldsChanged: ['patient_link'] });
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({
+            clinic: { ...c.clinic, gstin: inv.gstEnabled ? inv.gstin || '' : '' }, doctor: c.doctorName,
+            billTo: { name: inv.billTo?.name || '', code: inv.billTo?.code || '' },
+            invoiceNumber: inv.invoiceNumber, date: inv.invoiceDate, status: inv.status, gstEnabled: !!inv.gstEnabled,
+            lines: (inv.lines || []).map((l: any) => ({ description: l.description, qty: l.qty, unitPaise: l.unitPaise, discountPaise: l.discountPaise, gstRate: l.gstRate, taxPaise: l.taxPaise, amountPaise: l.amountPaise })),
+            subtotalPaise: inv.subtotalPaise, discountPaise: inv.discountPaise || 0, taxPaise: inv.taxPaise || 0, taxSummary: taxSummaryOf(inv.lines || []),
+            totalPaise: inv.totalPaise, paidPaise: inv.paidPaise || 0, refundedPaise: inv.refundedPaise || 0, duePaise: inv.duePaise,
+            upi: c.upi ? { uri: c.upi.uri, vpa: c.upi.vpa, qr: await QRCode.toDataURL(c.upi.uri, { margin: 1, width: 320 }) } : null, expiresAt: link.expiresAt,
+        });
+    } catch (err) { fail(res, err, 'load the bill'); }
+});
+
+router.get('/inv/:token/pdf', limiter(60), async (req, res) => {
+    try {
+        const found = await invoiceFromLink(req, res); if (!found) return;
+        const pdf = await invoicePdfFor(found.inv);
+        await auditPublic(req, found.link.hospitalId, { action: 'print', entity: 'invoice', entityId: found.inv._id, patientId: found.inv.patientId, fieldsChanged: ['patient_link'] });
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `inline; filename="${invoiceFileName(found.inv)}"`);
         res.setHeader('Cache-Control', 'private, no-store');
         res.send(pdf);
     } catch (err) { fail(res, err, 'make the PDF'); }

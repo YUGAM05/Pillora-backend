@@ -8,7 +8,7 @@ import tenantPlugin from '../tenantPlugin';
  */
 export type AccessAction =
     | 'view' | 'search' | 'create' | 'update' | 'finalize' | 'cancel' | 'print' | 'send'
-    | 'upload' | 'download' | 'export' | 'delete_request' | 'anonymize' | 'consent';
+    | 'upload' | 'download' | 'export' | 'delete_request' | 'anonymize' | 'consent' | 'payment' | 'refund';
 
 const PatientAccessLogSchema = new Schema({
     actorId: { type: Schema.Types.ObjectId, ref: 'User' },        // null for public-link views

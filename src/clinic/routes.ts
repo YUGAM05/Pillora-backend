@@ -17,6 +17,11 @@ import {
 import {
     handleImage, getDoctorProfile, updateDoctorProfile, uploadSignature, removeSignature, getLogo, uploadLogo, removeLogo,
 } from './controllers/doctorProfileController';
+import {
+    listServices, createService, updateService, billingPrefill, createInvoice, listInvoices, patientInvoices, getInvoice,
+    addPayment, addRefund, cancelInvoice, invoicePdf, payLink, sendInvoice, gatewayPaymentLink,
+} from './controllers/billingController';
+import { collections, collectionsCsv } from './controllers/reportController';
 
 /**
  * /api/clinic: EMR, prescriptions, billing, queue (Phase 1).
@@ -109,6 +114,27 @@ router.delete('/doctors/:id/signature', can('clinicSettings', 'prescriptionWrite
 router.get('/settings/logo', can('clinicSettings', 'billing'), getLogo);
 router.post('/settings/logo', can('clinicSettings'), handleImage, uploadLogo);
 router.delete('/settings/logo', can('clinicSettings'), removeLogo);
+
+// Billing: price list, bills, payments, refunds / cancellations
+router.get('/services', can('billing', 'clinicSettings'), listServices);
+router.post('/services', can('clinicSettings'), createService);
+router.put('/services/:id', can('clinicSettings'), updateService);
+router.get('/billing/prefill', can('billing'), billingPrefill);
+router.get('/invoices', can('billing'), listInvoices);
+router.post('/invoices', can('billing'), createInvoice);
+router.get('/patients/:id/invoices', can('billing'), patientInvoices);
+router.get('/invoices/:id', can('billing'), getInvoice);
+router.post('/invoices/:id/payments', can('billing'), addPayment);
+router.post('/invoices/:id/refunds', can('refunds'), addRefund);
+router.post('/invoices/:id/cancel', can('refunds'), cancelInvoice);
+router.get('/invoices/:id/pdf', can('billing'), invoicePdf);
+router.get('/invoices/:id/pay', can('billing'), payLink);
+router.post('/invoices/:id/send', can('billing'), sendInvoice);
+router.post('/invoices/:id/payment-link', can('billing'), gatewayPaymentLink);
+
+// Reports (doctors: their own patients only)
+router.get('/reports/collections', can('reports'), collections);
+router.get('/reports/collections.csv', can('reports'), collectionsCsv);
 
 router.get('/share-links', can('queue', 'clinicSettings'), getShareLinks);
 router.post('/queue-screen-link', can('clinicSettings'), rotateQueueScreenLink);

@@ -4,6 +4,8 @@ import Visit from '../models/Visit';
 import Consent from '../models/Consent';
 import PatientFile from '../models/PatientFile';
 import DataRequest from '../models/DataRequest';
+import Invoice from '../models/Invoice';
+import ClinicPayment from '../models/Payment';
 import { audit } from '../audit';
 import { ctxOf, idParam, loadPatient, fail, patientFull } from './patientController';
 
@@ -14,7 +16,8 @@ import { ctxOf, idParam, loadPatient, fail, patientFull } from './patientControl
  *   carries out a deletion.
  * Deletion = anonymisation: identity and contact details are erased, clinical
  * rows are kept but hidden (soft-deleted) for medico-legal retention, files
- * are hidden, consents withdrawn. Invoices (Billing module) keep amounts only.
+ * are hidden, consents withdrawn. Invoices are kept for tax records (amounts,
+ * numbers, items) but the bill-to name, phone and notes are erased.
  */
 
 /** POST /patients/:id/data-requests  { kind: 'export'|'delete', note?, requestedVia? } */
@@ -63,12 +66,15 @@ const loadRequest = async (req: Request, res: Response) => {
 
 /** Everything the clinic holds about a patient, as plain JSON. */
 export const buildExport = async (hospitalId: any, patientId: any) => {
-    const [p, visits, consents, files]: any[] = await Promise.all([
+    const [p, visits, consents, files, invoices, payments]: any[] = await Promise.all([
         Patient.findOne({ hospitalId, _id: patientId }).lean(),
         Visit.find({ hospitalId, patientId, deletedAt: null }).sort({ visitDate: 1 }).lean(),
         Consent.find({ hospitalId, patientId }).sort({ givenAt: 1 }).lean(),
         PatientFile.find({ hospitalId, patientId, deletedAt: null }).lean(),
+        Invoice.find({ hospitalId, patientId }).sort({ invoiceDate: 1 }).lean(),
+        ClinicPayment.find({ hospitalId, patientId }).sort({ receivedAt: 1 }).lean(),
     ]);
+    const rs = (paise: number) => Math.round(paise || 0) / 100;
     return {
         exportedAt: new Date().toISOString(),
         patient: p ? patientFull(p) : null,
@@ -78,6 +84,13 @@ export const buildExport = async (hospitalId: any, patientId: any) => {
         })),
         consents: consents.map((c: any) => ({ purpose: c.purpose, givenAt: c.givenAt, withdrawnAt: c.withdrawnAt || null, channel: c.channel })),
         files: files.map((f: any) => ({ title: f.title, type: f.mime, uploadedAt: f.createdAt })),
+        invoices: invoices.map((i: any) => ({
+            number: i.invoiceNumber, date: i.invoiceDate, status: i.status,
+            items: (i.lines || []).map((l: any) => ({ description: l.description, qty: l.qty, amountRs: rs(l.amountPaise) })),
+            totalRs: rs(i.totalPaise), paidRs: rs(i.paidPaise), refundedRs: rs(i.refundedPaise), dueRs: rs(i.duePaise),
+            payments: payments.filter((x: any) => String(x.invoiceId) === String(i._id))
+                .map((x: any) => ({ type: x.kind, mode: x.mode, amountRs: rs(x.amountPaise), date: x.receivedAt })),
+        })),
         note: 'Report files themselves can be shared by the clinic on request.',
     };
 };
@@ -127,6 +140,9 @@ export const anonymizePatient = async (hospitalId: any, p: any, now = new Date()
     await Visit.updateMany({ hospitalId, patientId: p._id, deletedAt: null }, { $set: { deletedAt: now } });
     await PatientFile.updateMany({ hospitalId, patientId: p._id, deletedAt: null }, { $set: { deletedAt: now } });
     await Consent.updateMany({ hospitalId, patientId: p._id, withdrawnAt: null }, { $set: { withdrawnAt: now } });
+    // Bills stay (GST / accounts law) but no longer say who the patient was.
+    await Invoice.updateMany({ hospitalId, patientId: p._id },
+        { $set: { billTo: { name: 'Deleted patient', code: p.patientCode, mobile: '' }, notes: '' } }).setOptions({ dpdpErase: true });
 };
 
 /** POST /data-requests/:id/reject  { note } */
