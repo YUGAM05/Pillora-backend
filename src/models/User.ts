@@ -101,6 +101,7 @@ export interface IUser extends Document {
     hospitalId?: mongoose.Types.ObjectId;
     hospitalStaffRole?: 'owner' | 'administrator' | 'receptionist' | 'doctor' | 'accounts';
     isActiveStaff?: boolean;
+    doctorId?: mongoose.Types.ObjectId; // clinic module: doctor-role staff -> their Doctor record
     lastLogin?: Date;
 
     createdAt: Date;
@@ -120,6 +121,9 @@ const UserSchema: Schema = new Schema({
     hospitalId: { type: Schema.Types.ObjectId, ref: 'Hospital', index: true },
     hospitalStaffRole: { type: String, enum: ['owner', 'administrator', 'receptionist', 'doctor', 'accounts'], default: 'administrator' },
     isActiveStaff: { type: Boolean, default: true },
+    // Clinic module: links a doctor-role staff login to its Doctor record
+    // (own schedule, own prescriptions, signature).
+    doctorId: { type: Schema.Types.ObjectId, ref: 'Doctor' },
     lastLogin: { type: Date },
     isPasswordResetRequired: { type: Boolean, default: false },
     tokensRevokedAt: { type: Date },

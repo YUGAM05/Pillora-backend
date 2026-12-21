@@ -18,6 +18,10 @@ export interface IDoctor extends Document {
     maxAppointmentsPerSlot?: number;
     doctorsCount?: number;
     description?: string;
+    // Clinic module (printed on prescriptions)
+    registrationNumber?: string;
+    qualification?: string;
+    signatureFileId?: mongoose.Types.ObjectId;
 }
 
 const DoctorSchema: Schema = new Schema({
@@ -38,6 +42,10 @@ const DoctorSchema: Schema = new Schema({
     maxAppointmentsPerSlot: { type: Number, default: 1 },
     doctorsCount: { type: Number, default: 1 },
     description: { type: String },
+    // Clinic module: printed on prescriptions (medical council registration, degrees, signature image)
+    registrationNumber: { type: String, trim: true, maxlength: 60 },
+    qualification: { type: String, trim: true, maxlength: 120 },
+    signatureFileId: { type: Schema.Types.ObjectId },
 }, { timestamps: true });
 
 export default mongoose.model<IDoctor>('Doctor', DoctorSchema);

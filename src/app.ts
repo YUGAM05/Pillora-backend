@@ -17,6 +17,7 @@ import { initAppointmentRemindersCron } from './cron/appointmentReminders';
 import { initFollowUpRemindersCron } from './cron/followUpRemindersCron';
 import { initSubscriptionExpiryCron } from './cron/subscriptionExpiryCron';
 import { createServer } from 'http';
+import { loggableUrl } from './clinic/redact';
 import { Server } from 'socket.io';
 import User from './models/User';
 import crypto from 'crypto';
@@ -63,7 +64,7 @@ const PORT = process.env.PORT || 5000;
 // website make authenticated calls on a visitor's behalf.
 // OPTIONS preflight is short-circuited here so the DB middleware never runs on it.
 app.use((req, res, next) => {
-    console.log(`[Request] ${req.method} ${req.url}`);
+    console.log(`[Request] ${req.method} ${loggableUrl(req.url)}`);
     applyCorsHeaders(req.headers.origin, res);
     if (isAllowedOrigin(req.headers.origin)) {
         res.setHeader('Access-Control-Max-Age', '86400'); // cache preflight 24 h
@@ -104,7 +105,9 @@ app.use('/uploads', express.static('uploads')); // Serve uploaded files
 app.use(helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
-app.use(morgan('dev'));
+// Request log: clinic routes are logged by path only (no query string), see src/clinic/redact.ts
+morgan.token('safe-url', (req: any) => loggableUrl(req.originalUrl || req.url));
+app.use(morgan(':method :safe-url :status :response-time ms - :res[content-length]'));
 
 app.use(session({
     // No hard-coded fallback: derive one from JWT_SECRET when SESSION_SECRET is unset.
@@ -126,6 +129,9 @@ app.use(passport.initialize());
 app.use(passport.session());
 
 // ─── Route Imports & Bindings with Verbose Boot Sequence Logging ───
+// Hospital staff mobile-OTP login (clinic module). Mounted before /api/auth.
+app.use('/api/auth/staff/otp', require('./clinic/staffOtp').staffOtpRouter);
+
 console.log('=== AUTH ROUTES LOADING ===');
 const authRoutes = require('./routes/authRoutes').default || require('./routes/authRoutes');
 app.use('/api/auth', authRoutes);
@@ -259,6 +265,9 @@ console.log('=== ANALYTICS ROUTES LOADING ===');
 const analyticsRoutes = require('./routes/analyticsRoutes').default || require('./routes/analyticsRoutes');
 app.use('/api/metrics', analyticsRoutes);
 console.log('=== ANALYTICS ROUTES LOADED ===');
+
+// Clinic modules: EMR, prescriptions, billing, queue (see src/clinic)
+app.use('/api/clinic', require('./clinic/routes').default);
 
 console.log('=== VOICE ROUTES LOADING ===');
 const voiceRoutes = require('./routes/voice.routes').default || require('./routes/voice.routes');

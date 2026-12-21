@@ -1,0 +1,29 @@
+import mongoose, { Schema } from 'mongoose';
+import tenantPlugin from '../tenantPlugin';
+
+/** One row per clinic: billing, letterhead, messaging and link settings. */
+const ClinicSettingsSchema = new Schema({
+    gstEnabled: { type: Boolean, default: false },
+    gstin: { type: String, trim: true, maxlength: 15 },
+    invoicePrefix: { type: String, default: 'INV', trim: true, maxlength: 10 },
+    upiVpa: { type: String, trim: true, maxlength: 100 },
+    upiPayeeName: { type: String, trim: true, maxlength: 100 },
+    letterhead: {
+        clinicName: { type: String, maxlength: 120 },
+        tagline: { type: String, maxlength: 160 },
+        address: { type: String, maxlength: 300 },
+        phone: { type: String, maxlength: 40 },
+        email: { type: String, maxlength: 120 },
+        logoFileId: { type: Schema.Types.ObjectId },
+    },
+    smsFallback: { type: Boolean, default: false },
+    linkExpiryDays: { type: Number, default: 30, min: 1, max: 365 },
+    defaultLanguage: { type: String, enum: ['en', 'hi', 'gu'], default: 'en' },
+    queueScreenToken: { type: String },           // hash of the waiting-room TV link token
+    updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+}, { collection: 'clinic_settings', timestamps: true });
+
+ClinicSettingsSchema.plugin(tenantPlugin);
+ClinicSettingsSchema.index({ hospitalId: 1 }, { unique: true });
+
+export default mongoose.models.ClinicSettings || mongoose.model('ClinicSettings', ClinicSettingsSchema);

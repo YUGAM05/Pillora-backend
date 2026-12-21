@@ -24,6 +24,27 @@ export const HOSPITAL_PERMISSIONS = {
     bankDetails: ['owner'],
     staffManage: ['owner'],
     self: ['owner', 'administrator', 'receptionist', 'doctor', 'accounts'],
+
+    // ── Clinic modules (EMR, prescriptions, billing, queue) ──
+    // Receptionists see demographics, vitals and the queue, never clinical notes.
+    // "own" limits for doctors (own schedule, own templates, own reports) are
+    // applied in the controllers on top of these.
+    patientDemographics: ['owner', 'administrator', 'receptionist', 'doctor'],
+    clinicalRead: ['owner', 'administrator', 'doctor'],
+    clinicalWrite: ['owner', 'administrator', 'doctor'],
+    vitalsWrite: ['owner', 'administrator', 'receptionist', 'doctor'],
+    prescriptionWrite: ['doctor'],
+    prescriptionRead: ['owner', 'administrator', 'doctor'],
+    prescriptionDeliver: ['owner', 'administrator', 'receptionist', 'doctor'],
+    queue: ['owner', 'administrator', 'receptionist', 'doctor'],
+    schedules: ['owner', 'administrator', 'doctor'],
+    billing: ['owner', 'administrator', 'receptionist', 'accounts'],
+    refunds: ['owner', 'administrator', 'accounts'],
+    reports: ['owner', 'administrator', 'accounts', 'doctor'],
+    templates: ['owner', 'administrator', 'doctor'],
+    clinicSettings: ['owner', 'administrator'],
+    auditView: ['owner', 'administrator'],
+    dataRequests: ['owner'],
 } as const;
 
 export type HospitalPermission = keyof typeof HOSPITAL_PERMISSIONS;
@@ -42,6 +63,22 @@ export const PERMISSION_LABELS: Record<HospitalPermission, string> = {
     bankDetails: 'bank details',
     staffManage: 'staff management',
     self: 'your account',
+    patientDemographics: 'patient registration',
+    clinicalRead: 'clinical records',
+    clinicalWrite: 'editing clinical records',
+    vitalsWrite: 'recording vitals',
+    prescriptionWrite: 'writing prescriptions',
+    prescriptionRead: 'prescriptions',
+    prescriptionDeliver: 'printing and sending prescriptions',
+    queue: 'the patient queue',
+    schedules: 'doctor schedules',
+    billing: 'billing',
+    refunds: 'refunds and cancellations',
+    reports: 'clinic reports',
+    templates: 'templates',
+    clinicSettings: 'clinic settings',
+    auditView: 'the access log',
+    dataRequests: 'patient data requests',
 };
 
 export const hasHospitalPermission = (role: string | undefined, perm: HospitalPermission): boolean =>
