@@ -3,6 +3,7 @@ import Appointment from '../models/Appointment';
 import { sendSms } from '../services/sms.service';
 import { sendCountedTemplate } from '../services/usageService';
 import { formatDateIST, formatTimeIST } from '../utils/dateHelper';
+import { remindClinicAppointment } from '../clinic/reminders';
 
 /** Max reminders looked at per window per run. */
 const BATCH = Number(process.env.REMINDER_BATCH_SIZE || 40);
@@ -66,6 +67,17 @@ async function remindOne(which: Which, _id: unknown, stats: Stats) {
         .populate('hospital')
         .populate('doctor');
     if (!appt) return;
+
+    // Clinics on the clinic panel: their own wording, consent check, SMS only as a fallback.
+    const clinic = await remindClinicAppointment(which, appt).catch((e: any) => {
+        console.error(`[Reminders ${which}] clinic reminder error for ${appt._id}:`, e?.message || e);
+        return 'failed' as const;
+    });
+    if (clinic !== null) {
+        if (clinic === 'sent' || clinic === 'dry_run' || clinic === 'sms') stats.sent++;
+        else if (clinic === 'failed') stats.failed++;
+        return;
+    }
 
     const phone = appt.patientPhone || (appt.patient as any)?.phone;
     if (!phone) return;

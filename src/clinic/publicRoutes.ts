@@ -1,3 +1,4 @@
+import { sendBookingConfirmation } from './reminders';
 import crypto from 'crypto';
 import express, { Request, Response } from 'express';
 import rateLimit from 'express-rate-limit';
@@ -232,6 +233,7 @@ router.post('/book/:slug', limiter(20), async (req, res) => {
             // Spend the code but keep the send history, so the 3-per-15-minutes limit still holds.
             await BookingOtp.updateOne({ hospitalId: h._id, mobile }, { $set: { codeHash: '', expiresAt: new Date(0) } });
             await auditPublic(req, h._id, { action: 'create', entity: 'appointment', entityId: appt._id, patientId: patient._id, fieldsChanged: ['booking_page'] });
+            await sendBookingConfirmation(h._id, appt._id);   // never throws
             res.status(201).json({ ok: true, clinic: h.name, doctor: `Dr. ${doctor.name}`, slotTime: s.startTime, patientCode: patient.patientCode });
         } catch (err) {
             await Slot.updateOne({ _id: slotRow._id, hospital: h._id, booked_count: { $gt: 0 } },

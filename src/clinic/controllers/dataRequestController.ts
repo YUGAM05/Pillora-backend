@@ -6,6 +6,7 @@ import PatientFile from '../models/PatientFile';
 import DataRequest from '../models/DataRequest';
 import Invoice from '../models/Invoice';
 import ClinicPayment from '../models/Payment';
+import ClinicMessage from '../models/ClinicMessage';
 import { audit } from '../audit';
 import { ctxOf, idParam, loadPatient, fail, patientFull } from './patientController';
 
@@ -66,13 +67,14 @@ const loadRequest = async (req: Request, res: Response) => {
 
 /** Everything the clinic holds about a patient, as plain JSON. */
 export const buildExport = async (hospitalId: any, patientId: any) => {
-    const [p, visits, consents, files, invoices, payments]: any[] = await Promise.all([
+    const [p, visits, consents, files, invoices, payments, messages]: any[] = await Promise.all([
         Patient.findOne({ hospitalId, _id: patientId }).lean(),
         Visit.find({ hospitalId, patientId, deletedAt: null }).sort({ visitDate: 1 }).lean(),
         Consent.find({ hospitalId, patientId }).sort({ givenAt: 1 }).lean(),
         PatientFile.find({ hospitalId, patientId, deletedAt: null }).lean(),
         Invoice.find({ hospitalId, patientId }).sort({ invoiceDate: 1 }).lean(),
         ClinicPayment.find({ hospitalId, patientId }).sort({ receivedAt: 1 }).lean(),
+        ClinicMessage.find({ hospitalId, patientId }).sort({ createdAt: 1 }).limit(2000).lean(),
     ]);
     const rs = (paise: number) => Math.round(paise || 0) / 100;
     return {
@@ -91,6 +93,7 @@ export const buildExport = async (hospitalId: any, patientId: any) => {
             payments: payments.filter((x: any) => String(x.invoiceId) === String(i._id))
                 .map((x: any) => ({ type: x.kind, mode: x.mode, amountRs: rs(x.amountPaise), date: x.receivedAt })),
         })),
+        messages: messages.map((m: any) => ({ type: m.kind, channel: m.channel, status: m.status, at: m.createdAt })),
         note: 'Report files themselves can be shared by the clinic on request.',
     };
 };
@@ -143,6 +146,8 @@ export const anonymizePatient = async (hospitalId: any, p: any, now = new Date()
     // Bills stay (GST / accounts law) but no longer say who the patient was.
     await Invoice.updateMany({ hospitalId, patientId: p._id },
         { $set: { billTo: { name: 'Deleted patient', code: p.patientCode, mobile: '' }, notes: '' } }).setOptions({ dpdpErase: true });
+    // Message log keeps what was sent (for the clinic's records) but not even the last digits of the number.
+    await ClinicMessage.updateMany({ hospitalId, patientId: p._id }, { $unset: { to4: 1 } });
 };
 
 /** POST /data-requests/:id/reject  { note } */

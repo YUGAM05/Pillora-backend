@@ -16,7 +16,15 @@ const ClinicSettingsSchema = new Schema({
         email: { type: String, maxlength: 120 },
         logoFileId: { type: Schema.Types.ObjectId },
     },
-    smsFallback: { type: Boolean, default: false },
+    smsFallback: { type: Boolean, default: false },   // SMS only when WhatsApp cannot deliver
+    reminders: {                                      // which patient messages go out (Module 5)
+        confirmation: { type: Boolean, default: true },
+        before24h: { type: Boolean, default: true },
+        before2h: { type: Boolean, default: true },
+        followUp: { type: Boolean, default: true },
+        followUpDaysBefore: { type: Number, default: 1, min: 0, max: 7 },
+        followUpHour: { type: Number, default: 9, min: 7, max: 20 },
+    },
     linkExpiryDays: { type: Number, default: 30, min: 1, max: 365 },
     defaultLanguage: { type: String, enum: ['en', 'hi', 'gu'], default: 'en' },
     queueScreenToken: { type: String },           // hash of the waiting-room TV link token (lookup)

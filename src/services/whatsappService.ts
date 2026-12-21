@@ -93,11 +93,13 @@ export const sendWhatsAppTemplate = async (
             }
         });
 
-        console.log(`[WhatsApp Service] ✅ Template message sent successfully to ${maskPhone(formattedPhone)}:`, response.data);
+        // Only the message id: Meta's reply also echoes the phone number (wa_id).
+        console.log(`[WhatsApp Service] ✅ Template message sent to ${maskPhone(formattedPhone)}, id ${response.data?.messages?.[0]?.id || '?'}`);
         return { success: true, data: response.data };
     } catch (error: any) {
         const errPayload = error.response?.data || error.message;
-        console.error('[WhatsApp Service] ❌ Error sending WhatsApp template message:', errPayload);
+        const e = error.response?.data?.error;
+        console.error('[WhatsApp Service] ❌ Error sending WhatsApp template message:', e ? `${e.code} ${e.message}` : error.message);
         return { success: false, error: errPayload };
     }
 };

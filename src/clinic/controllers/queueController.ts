@@ -1,3 +1,4 @@
+import { sendBookingConfirmation } from '../reminders';
 import { Request, Response } from 'express';
 import { Types } from 'mongoose';
 import Appointment from '../../models/Appointment';
@@ -328,6 +329,7 @@ export const deskBook = async (req: Request, res: Response) => {
         }
         const a = await createWithSeat(req, slot, doctor, patient, { status: 'confirmed', bookingSource: 'staff' });
         await audit(req, { action: 'create', entity: 'appointment', entityId: a._id, patientId: patient._id, fieldsChanged: ['staff_booking'] });
+        await sendBookingConfirmation(ctx.hospitalId, a._id);   // never throws
         res.status(201);
         await respondOne(req, res, a);
     } catch (err) { fail(res, err, 'book the appointment'); }

@@ -22,6 +22,7 @@ import {
     addPayment, addRefund, cancelInvoice, invoicePdf, payLink, sendInvoice, gatewayPaymentLink,
 } from './controllers/billingController';
 import { collections, collectionsCsv } from './controllers/reportController';
+import { getReminderSettings, updateReminderSettings, saveTemplate, resetTemplate, listMessages } from './controllers/reminderController';
 
 /**
  * /api/clinic: EMR, prescriptions, billing, queue (Phase 1).
@@ -135,6 +136,13 @@ router.post('/invoices/:id/payment-link', can('billing'), gatewayPaymentLink);
 // Reports (doctors: their own patients only)
 router.get('/reports/collections', can('reports'), collections);
 router.get('/reports/collections.csv', can('reports'), collectionsCsv);
+
+// Reminders: switches, message wording, delivery log
+router.get('/reminders/settings', can('clinicSettings'), getReminderSettings);
+router.put('/reminders/settings', can('clinicSettings'), updateReminderSettings);
+router.put('/reminders/templates/:kind', can('clinicSettings'), saveTemplate);
+router.delete('/reminders/templates/:kind', can('clinicSettings'), resetTemplate);
+router.get('/reminders/log', can('queue', 'clinicSettings'), listMessages);
 
 router.get('/share-links', can('queue', 'clinicSettings'), getShareLinks);
 router.post('/queue-screen-link', can('clinicSettings'), rotateQueueScreenLink);
