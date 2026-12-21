@@ -24,6 +24,10 @@ import { normalizeMobile } from './staffOtp';
 import { patientUserFor, istStrings } from './appointmentLink';
 import { CONSENT_TEXT_VERSION } from './controllers/patientController';
 import { safeErrorLabel } from './redact';
+import Prescription from './models/Prescription';
+import ShareLink from './models/ShareLink';
+import { loadRxContext, rxPdfFor, rxFileName } from './rxDocs';
+import { TIMING_LABEL, frequencyWords } from './rxRules';
 
 /**
  * /api/clinic-public: no login.
@@ -267,6 +271,72 @@ router.get('/queue/:token', limiter(400), async (req, res) => {
             at: new Date(),
         });
     } catch (err) { fail(res, err, 'load the queue'); }
+});
+
+// ─── Prescription links (patients) and verification (anyone with the QR) ────
+
+/** The prescription behind a patient link, or an answer saying why not. */
+const rxFromLink = async (req: Request, res: Response): Promise<{ link: any; rx: any } | null> => {
+    const token = String(req.params.token || '');
+    if (token.length < 20 || !clinicCryptoReady()) { res.status(404).json({ message: 'This link is not valid.' }); return null; }
+    const link: any = await ShareLink.findOne({ tokenHash: hashLinkToken(token), kind: 'rx' }).setOptions({ crossTenant: true }).lean();
+    if (!link) { res.status(404).json({ message: 'This link is not valid.' }); return null; }
+    if (link.revokedAt || link.expiresAt < new Date()) { res.status(410).json({ code: 'EXPIRED', message: 'This link has expired. Please ask the clinic to send it again.' }); return null; }
+    const rx: any = await Prescription.findOne({ hospitalId: link.hospitalId, _id: link.docId, status: { $in: ['final', 'superseded'] } }).lean();
+    if (!rx) { res.status(404).json({ message: 'This link is not valid.' }); return null; }
+    return { link, rx };
+};
+
+const countView = async (req: Request, link: any, rx: any, what: string) => {
+    await ShareLink.updateOne({ hospitalId: link.hospitalId, _id: link._id }, { $inc: { views: 1 }, $set: { lastViewedAt: new Date() } });
+    await auditPublic(req, link.hospitalId, { action: what === 'pdf' ? 'print' : 'view', entity: 'prescription', entityId: rx._id, patientId: rx.patientId, fieldsChanged: ['patient_link'] });
+};
+
+router.get('/rx/:token', limiter(120), async (req, res) => {
+    try {
+        const found = await rxFromLink(req, res); if (!found) return;
+        const { link, rx } = found;
+        const c = await loadRxContext(rx);
+        await countView(req, link, rx, 'view');
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({
+            clinic: c.clinic, doctor: c.doctorView, patient: c.patientView,
+            rxNumber: rx.rxNumber, version: rx.version, status: rx.status, date: rx.finalizedAt,
+            diagnosis: c.diagnosis, followUpDate: c.visit?.followUpDate || null,
+            items: (rx.items || []).map((i: any) => ({ ...i, timingLabel: TIMING_LABEL[i.timing as keyof typeof TIMING_LABEL] || '', frequencyWords: frequencyWords(i.frequency) })),
+            investigations: rx.investigations || [], notes: rx.notes || '', expiresAt: link.expiresAt,
+        });
+    } catch (err) { fail(res, err, 'load the prescription'); }
+});
+
+router.get('/rx/:token/pdf', limiter(60), async (req, res) => {
+    try {
+        const found = await rxFromLink(req, res); if (!found) return;
+        const pdf = await rxPdfFor(found.rx);
+        await countView(req, found.link, found.rx, 'pdf');
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `inline; filename="${rxFileName(found.rx)}"`);
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.send(pdf);
+    } catch (err) { fail(res, err, 'make the PDF'); }
+});
+
+/** GET /verify/:code  "is this printed prescription genuine?" No medicines or patient details. */
+router.get('/verify/:code', limiter(120), async (req, res) => {
+    try {
+        const code = String(req.params.code || '');
+        if (!/^[A-Za-z0-9_-]{10,20}$/.test(code)) { res.status(404).json({ message: 'No prescription has this code.' }); return; }
+        const rx: any = await Prescription.findOne({ verifyCode: code, status: { $in: ['final', 'superseded'] } })
+            .setOptions({ crossTenant: true }).select('hospitalId doctorId patientId visitId rxNumber version status finalizedAt').lean();
+        if (!rx) { res.status(404).json({ message: 'No prescription has this code.' }); return; }
+        const c = await loadRxContext(rx);
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({
+            valid: rx.status === 'final', status: rx.status, rxNumber: rx.rxNumber, version: rx.version, date: rx.finalizedAt,
+            clinic: { name: c.clinic.name, address: c.clinic.address, phone: c.clinic.phone },
+            doctor: { name: c.doctorView.name, qualification: c.doctorView.qualification, registrationNumber: c.doctorView.registrationNumber },
+        });
+    } catch (err) { fail(res, err, 'check the prescription'); }
 });
 
 export default router;

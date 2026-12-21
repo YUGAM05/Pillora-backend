@@ -1,5 +1,9 @@
 import axios from 'axios';
 
+/** Logs show only the last 4 digits of a phone number (no patient data in plain text). */
+const maskPhone = (p: string) => `******${String(p || '').replace(/\D/g, '').slice(-4)}`;
+
+
 /**
  * Utility to format phone number to standard E.164 numeric string without '+' (e.g. 919876543210)
  */
@@ -66,7 +70,7 @@ export const sendWhatsAppTemplate = async (
 
     const url = `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`;
 
-    console.log(`[WhatsApp Service] 🚀 Sending template "${templateName}" to ${formattedPhone}...`);
+    console.log(`[WhatsApp Service] 🚀 Sending template "${templateName}" to ${maskPhone(formattedPhone)}...`);
 
     try {
         const payload = {
@@ -89,7 +93,7 @@ export const sendWhatsAppTemplate = async (
             }
         });
 
-        console.log(`[WhatsApp Service] ✅ Template message sent successfully to ${formattedPhone}:`, response.data);
+        console.log(`[WhatsApp Service] ✅ Template message sent successfully to ${maskPhone(formattedPhone)}:`, response.data);
         return { success: true, data: response.data };
     } catch (error: any) {
         const errPayload = error.response?.data || error.message;
@@ -107,12 +111,12 @@ export const sendWhatsAppBill = async (
 ) => {
     const formattedPhone = formatPhoneNumber(userPhone);
 
-    console.log(`[WhatsApp Service] 🚀 Attempting to send bill to ${formattedPhone}...`);
+    console.log(`[WhatsApp Service] 🚀 Attempting to send bill to ${maskPhone(formattedPhone)}...`);
 
     try {
         console.log("==========================================");
         console.log("📨 WHATSAPP AUTOMATION SIMULATION");
-        console.log(`To: ${formattedPhone}`);
+        console.log(`To: ${maskPhone(formattedPhone)}`);
         console.log(`Message: `);
         console.log(`Hello ${customerName}, thank you for choosing Pillora!`);
         console.log(`Your order #${orderId} of ₹${amount} has been placed successfully.`);

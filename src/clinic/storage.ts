@@ -22,6 +22,8 @@ export interface StorageProvider {
     name: string;
     put(opts: { folder: string; data: Buffer; mime: string }): Promise<StoredObject>;
     signedUrl(key: string, mime: string, ttlSeconds?: number): Promise<string>;
+    /** The bytes (for embedding a signature or logo in a generated PDF). */
+    read(key: string, mime: string): Promise<Buffer>;
     remove(key: string, mime: string): Promise<void>;
 }
 
@@ -74,6 +76,11 @@ export const memoryStorage: StorageProvider = {
     },
     async signedUrl(key, _mime, ttl = 300) {
         return `memory://${key}?exp=${Math.floor(Date.now() / 1000) + ttl}`;
+    },
+    async read(key) {
+        const f = memoryStore.get(key);
+        if (!f) throw new Error('file not found');
+        return f.data;
     },
     async remove(key) { memoryStore.delete(key); },
 };
@@ -128,6 +135,12 @@ export const cloudinaryStorage: StorageProvider = {
             expires_at: Math.floor(Date.now() / 1000) + ttl,
             attachment: false,
         });
+    },
+    async read(key, mime) {
+        const url = await this.signedUrl(key, mime, 60);
+        const r = await fetch(url);
+        if (!r.ok) throw new Error(`storage read failed (${r.status})`);
+        return Buffer.from(await r.arrayBuffer());
     },
     async remove(key, mime) {
         ensureCloudinary();

@@ -33,7 +33,8 @@ export const HOSPITAL_PERMISSIONS = {
     clinicalRead: ['owner', 'administrator', 'doctor'],
     clinicalWrite: ['owner', 'administrator', 'doctor'],
     vitalsWrite: ['owner', 'administrator', 'receptionist', 'doctor'],
-    prescriptionWrite: ['doctor'],
+    // Owner too: in most small clinics the owner is the doctor. The print always names the signing doctor.
+    prescriptionWrite: ['owner', 'doctor'],
     prescriptionRead: ['owner', 'administrator', 'doctor'],
     prescriptionDeliver: ['owner', 'administrator', 'receptionist', 'doctor'],
     queue: ['owner', 'administrator', 'receptionist', 'doctor'],

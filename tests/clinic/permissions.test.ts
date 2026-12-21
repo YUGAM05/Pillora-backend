@@ -10,7 +10,7 @@ const EXPECT: Record<string, Partial<Record<HospitalPermission, readonly (typeof
     clinical: {
         clinicalRead: ['owner', 'administrator', 'doctor'],
         clinicalWrite: ['owner', 'administrator', 'doctor'],
-        prescriptionWrite: ['doctor'],
+        prescriptionWrite: ['owner', 'doctor'],
         prescriptionRead: ['owner', 'administrator', 'doctor'],
     },
     frontDesk: {

@@ -11,6 +11,12 @@ import { createDataRequest, listDataRequests, runExport, runDelete, rejectReques
 import { getQueue, setStatus, linkPatient, walkIn, listSlots, deskBook, patientAppointments } from './controllers/queueController';
 import { listSchedules, getSchedule, saveSchedule, addLeave, deleteLeave } from './controllers/scheduleController';
 import { getShareLinks, rotateQueueScreenLink } from './controllers/linksController';
+import {
+    listPatientRx, createRx, getRx, updateRx, finalizeRx, reviseRx, discardRx, rxPdf, sendRx, sendToPharmacy, medicineSearch,
+} from './controllers/rxController';
+import {
+    handleImage, getDoctorProfile, updateDoctorProfile, uploadSignature, removeSignature, getLogo, uploadLogo, removeLogo,
+} from './controllers/doctorProfileController';
 
 /**
  * /api/clinic: EMR, prescriptions, billing, queue (Phase 1).
@@ -82,6 +88,28 @@ router.post('/schedules/:doctorId/leaves', can('schedules'), addLeave);
 router.delete('/leaves/:id', can('schedules'), deleteLeave);
 
 // Booking page and waiting-room TV links
+// Prescriptions
+router.get('/patients/:id/prescriptions', can('prescriptionRead', 'prescriptionDeliver'), listPatientRx);
+router.post('/visits/:id/prescriptions', can('prescriptionWrite'), createRx);
+router.get('/prescriptions/:id', can('prescriptionRead'), getRx);
+router.put('/prescriptions/:id', can('prescriptionWrite'), updateRx);
+router.post('/prescriptions/:id/finalize', can('prescriptionWrite'), finalizeRx);
+router.post('/prescriptions/:id/revise', can('prescriptionWrite'), reviseRx);
+router.delete('/prescriptions/:id', can('prescriptionWrite'), discardRx);
+router.get('/prescriptions/:id/pdf', can('prescriptionRead', 'prescriptionDeliver'), rxPdf);
+router.post('/prescriptions/:id/send', can('prescriptionDeliver'), sendRx);
+router.post('/prescriptions/:id/pharmacy', can('prescriptionWrite'), sendToPharmacy);
+router.get('/medicines', can('prescriptionWrite'), medicineSearch);
+
+// What prints on prescriptions (doctor details, signature, logo)
+router.get('/doctors/:id/profile', can('clinicSettings', 'prescriptionWrite'), getDoctorProfile);
+router.put('/doctors/:id/profile', can('clinicSettings', 'prescriptionWrite'), updateDoctorProfile);
+router.post('/doctors/:id/signature', can('clinicSettings', 'prescriptionWrite'), handleImage, uploadSignature);
+router.delete('/doctors/:id/signature', can('clinicSettings', 'prescriptionWrite'), removeSignature);
+router.get('/settings/logo', can('clinicSettings', 'billing'), getLogo);
+router.post('/settings/logo', can('clinicSettings'), handleImage, uploadLogo);
+router.delete('/settings/logo', can('clinicSettings'), removeLogo);
+
 router.get('/share-links', can('queue', 'clinicSettings'), getShareLinks);
 router.post('/queue-screen-link', can('clinicSettings'), rotateQueueScreenLink);
 

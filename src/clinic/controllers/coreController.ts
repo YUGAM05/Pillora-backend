@@ -53,6 +53,12 @@ export const updateSettings = async (req: Request, res: Response) => {
     const body = req.body || {};
     const $set: any = { updatedBy: clinic.userId };
     for (const f of SETTINGS_FIELDS) if (f in body) $set[f] = body[f];
+    // Letterhead text only, field by field: the logo is set through its own upload and must survive this save.
+    if ('letterhead' in $set) {
+        const lh = $set.letterhead && typeof $set.letterhead === 'object' ? $set.letterhead : {};
+        delete $set.letterhead;
+        for (const k of ['clinicName', 'tagline', 'address', 'phone', 'email']) if (k in lh) $set[`letterhead.${k}`] = String(lh[k] ?? '');
+    }
 
     if ($set.gstin) $set.gstin = String($set.gstin).toUpperCase().trim();
     if ($set.gstin && !GSTIN.test($set.gstin)) { res.status(400).json({ message: 'GSTIN does not look right (15 characters, e.g. 24ABCDE1234F1Z5).' }); return; }
