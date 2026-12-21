@@ -82,7 +82,12 @@ export const findStaffAccounts = async (ten: string): Promise<StaffAccount[]> =>
 };
 
 const deliverCode = async (ten: string, code: string): Promise<boolean> => {
-    if (isDryRun()) { lastDryRunCode = { phone: ten, code }; return true; }
+    if (isDryRun()) {
+        lastDryRunCode = { phone: ten, code };
+        // Local development only, so the code can be typed in without WhatsApp.
+        if (process.env.NODE_ENV === 'development') console.log(`[staff-otp] DRY RUN code for ******${ten.slice(-4)}: ${code}`);
+        return true;
+    }
     const wa: any = await sendWhatsAppTemplate(`91${ten}`, 'login_otp', 'en', [
         { type: 'body', parameters: [{ type: 'text', text: code }] },
         { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] },

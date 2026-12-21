@@ -315,7 +315,8 @@ export const connectDB = async () => {
     try {
         const uri = getMongoUri();
         await mongoose.connect(uri, {
-            dbName: 'e-pharmacy',
+            // MONGO_DB_NAME lets local development and tests use their own database.
+            dbName: process.env.MONGO_DB_NAME || 'e-pharmacy',
             serverSelectionTimeoutMS: 4000,
             connectTimeoutMS: 4000,
         });
