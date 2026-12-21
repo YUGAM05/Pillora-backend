@@ -12,6 +12,7 @@
     "test:sales": "node --test --require ts-node/register/transpile-only tests/salesOutreach.test.ts",
     "migrate:sales": "ts-node --transpile-only src/scripts/migrateSalesOutreach.ts",
     "migrate": "ts-node --transpile-only src/scripts/runMigrations.ts",
+    "seed:clinic-demo": "ts-node --transpile-only src/scripts/seedClinicDemo.ts",
     "test:clinic": "node --test --test-concurrency=1 --require ts-node/register/transpile-only \"tests/clinic/**/*.test.ts\""
   },
   "keywords": [],
