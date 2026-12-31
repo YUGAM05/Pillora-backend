@@ -19,6 +19,7 @@ import { runSalesFollowups, processSalesQueue } from '../services/salesOutreachS
  *   POST /api/cron/expire-packs            daily 00:10 IST
  *   POST /api/cron/sales-followups         daily 11:00 IST (sales outreach follow-ups)
  *   POST /api/cron/sales-queue             every 5 min (sends invites still queued)
+ *   POST /api/cron/clinic-slots            daily 00:15 IST (clinic doctor schedules: open the next day's slots)
  *
  *   POST /api/cron/ping                    connection test, does nothing
  *
@@ -43,6 +44,7 @@ const JOBS: Record<string, () => Promise<unknown>> = {
     // and draining invites still waiting in the queue (every few minutes).
     'sales-followups': runSalesFollowups,
     'sales-queue': () => processSalesQueue(),
+    'clinic-slots': () => require('../clinic/slotSync').runClinicSlotSync(),
     ping: async () => ({ pong: true }),
 };
 

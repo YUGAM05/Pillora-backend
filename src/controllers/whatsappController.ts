@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import WhatsAppEvent from '../models/WhatsAppEvent';
 import WhatsAppMessage from '../models/WhatsAppMessage';
 import { handleSalesInbound, applySalesStatus } from '../services/salesOutreachService';
+import { applyClinicStatus } from '../clinic/reminders';
 
 /**
  * @desc    Verify WhatsApp Cloud API Webhook (GET)
@@ -91,6 +92,8 @@ export const handleWebhook = async (req: Request, res: Response): Promise<any> =
                         await applyStatus(statusItem);
                         // Sales outreach messages (sales_messages); no-op for any other message.
                         await applySalesStatus(statusItem).catch((e) => console.error('[WhatsApp Webhook] sales status:', e?.message || e));
+                        // Clinic panel reminders (clinic_messages): status, and SMS fallback on failure.
+                        await applyClinicStatus(statusItem).catch((e) => console.error('[WhatsApp Webhook] clinic status:', e?.message || e));
                         if (statusItem.status === 'failed') {
                             await WhatsAppEvent.create({
                                 eventType: 'status_update',

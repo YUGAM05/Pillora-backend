@@ -6,7 +6,7 @@ export interface IAppointment extends Document {
     hospital: mongoose.Types.ObjectId;
     slot: mongoose.Types.ObjectId;
     slotTime: Date;
-    status: 'pending' | 'confirmed' | 'checked-in' | 'in-consultation' | 'completed' | 'cancelled';
+    status: 'pending' | 'confirmed' | 'checked-in' | 'in-consultation' | 'completed' | 'cancelled' | 'no-show';
     // Payment status enum — forward-compatible with gateway integration.
     // 'pending' kept as legacy alias for 'unpaid' (existing documents remain valid).
     // 'failed' kept for legacy compatibility.
@@ -42,6 +42,14 @@ export interface IAppointment extends Document {
     // true while this appointment occupies one seat of its slot (slot.booked_count).
     // Missing on older documents; see utils/slotBooking.ts releaseSeat for how those are treated.
     slotSeatHeld?: boolean;
+    // Clinic module (queue): link to the clinic patient record and visit, arrival token, times.
+    patientRecordId?: mongoose.Types.ObjectId;
+    visitId?: mongoose.Types.ObjectId;
+    clinicToken?: number;
+    checkedInAt?: Date;
+    consultStartedAt?: Date;
+    completedAt?: Date;
+    noShowAt?: Date;
     createdAt?: Date;
     updatedAt?: Date;
 }
@@ -54,7 +62,8 @@ const AppointmentSchema: Schema = new Schema({
     slotTime: { type: Date, required: true },
     status: {
         type: String,
-        enum: ['pending', 'confirmed', 'checked-in', 'in-consultation', 'completed', 'cancelled'],
+        // 'no-show' is set only from the clinic queue screen.
+        enum: ['pending', 'confirmed', 'checked-in', 'in-consultation', 'completed', 'cancelled', 'no-show'],
         default: 'pending'
     },
     paymentStatus: {
@@ -100,7 +109,18 @@ const AppointmentSchema: Schema = new Schema({
     appointmentTime: { type: String },
     reminder24hSent: { type: Boolean, default: false },
     reminder2hSent: { type: Boolean, default: false },
-    slotSeatHeld: { type: Boolean }
+    slotSeatHeld: { type: Boolean },
+    // Clinic module (queue). All optional, so older appointments are unchanged.
+    patientRecordId: { type: Schema.Types.ObjectId, ref: 'ClinicPatient' },
+    visitId: { type: Schema.Types.ObjectId, ref: 'ClinicVisit' },
+    clinicToken: { type: Number },
+    checkedInAt: { type: Date },
+    consultStartedAt: { type: Date },
+    completedAt: { type: Date },
+    noShowAt: { type: Date }
 }, { timestamps: true });
+
+// Clinic queue: a clinic's appointments for a day.
+AppointmentSchema.index({ hospital: 1, slotTime: 1 });
 
 export default mongoose.model<IAppointment>('Appointment', AppointmentSchema);

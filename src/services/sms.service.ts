@@ -1,5 +1,9 @@
 import axios from 'axios';
 
+/** Logs show only the last 4 digits of a phone number (no patient data in plain text). */
+const maskPhone = (p: string) => `******${String(p || '').replace(/\D/g, '').slice(-4)}`;
+
+
 /**
  * Sends an SMS message to a mobile number using Fast2SMS.
  * Supports 10-digit Indian mobile numbers.
@@ -12,7 +16,7 @@ export const sendSms = async (
     const cleanPhone = rawDigits.length >= 10 ? rawDigits.slice(-10) : rawDigits;
 
     if (!cleanPhone || cleanPhone.length !== 10) {
-        const errorMsg = `Invalid 10-digit phone number for SMS: "${phone}"`;
+        const errorMsg = `Invalid 10-digit phone number for SMS: "${maskPhone(phone)}"`;
         console.warn(`[SMS Service] ${errorMsg}`);
         return { success: false, error: errorMsg };
     }
@@ -25,7 +29,7 @@ export const sendSms = async (
     }
 
     try {
-        console.log(`[SMS Service] 🚀 Dispatching SMS to ${cleanPhone} via Fast2SMS...`);
+        console.log(`[SMS Service] 🚀 Dispatching SMS to ${maskPhone(cleanPhone)} via Fast2SMS...`);
         const url = 'https://www.fast2sms.com/dev/bulkV2';
         const response = await axios.get(url, {
             params: {
@@ -41,7 +45,7 @@ export const sendSms = async (
         const data = response.data;
         if (data && data.return === true) {
             const reqId = data.request_id || `F2S_${Date.now()}`;
-            console.log(`[SMS Service] ✅ Fast2SMS sent successfully to ${cleanPhone}. Request ID: ${reqId}`);
+            console.log(`[SMS Service] ✅ Fast2SMS sent successfully to ${maskPhone(cleanPhone)}. Request ID: ${reqId}`);
             return { success: true, messageId: reqId };
         } else {
             const errMsg = Array.isArray(data?.message) ? data.message.join(', ') : (data?.message || 'Fast2SMS returned failure');
